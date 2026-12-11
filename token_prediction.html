@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html>
+  <head>
+
+	<style>
+	  .main {
+		  position: relative;
+		  width: 65%;
+		  display: flex;
+		  flex-direction: column;
+		  margin: 0 auto;
+	  }
+
+	  .input {
+		  width: 100%;
+		  padding: 10px;
+		  line-height: 10px;
+		  font-size: 22px;
+	  }
+
+	  label {
+		  position: relative;
+		  margin-bottom: 5px;
+	  }
+
+	  button {
+		  padding: 7px 5px;
+		  box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+	  }
+
+	  #options {
+		  display: flex;
+	  }
+	</style>
+
+  </head>
+  <body>
+	<div class="main">
+	  <label for="sentence">You can type here some sentence. It will suggest next options</label>
+	  <input id="sentence" type="input" class="input" />
+	</div>
+	<div id="options"></div>
+	<div id="sentences"></div>
+	<template id="template-button">
+	  <button></button>
+	</template>
+	<template id="template-sentence">
+	  <p></p>
+	</template>
+	<script>
+	  const input = document.querySelector("#sentence");
+	  const options = document.querySelector("#options");
+	  const button_template = document.querySelector("#template-button");
+	  const sentence_template = document.querySelector("#template-sentence");
+	  
+	  const words_map = new Map();
+
+	  let current_sentence = "";
+	  let previous_sentence = "";
+
+	  function is_cursor_advancing() {
+		  return current_sentence.length >= previous_sentence.length;
+	  }
+
+	  function clone(template) {
+		  return document.importNode(template.content, true);
+	  }
+	  
+	  function clear(element) {
+		  element.innerHTML = "";
+		  element.value = "";
+	  }
+
+	  function make_tokens(sentence) {
+		  return sentence.split(" ");
+	  }
+
+	  function advance(word) {
+		  if (words_map.has(word)) {
+			  return Array.from(words_map.get(word).next);
+		  }
+
+		  return [];
+	  }
+
+	  function update_map(current_word, previous_word) {
+		  if (words_map.has(previous_word)) {
+			  const properties = words_map.get(previous_word);
+			  properties.next.add(current_word);
+			  properties.count += 1;
+			  return;
+		  }
+		  // it it's a brand new word
+		  words_map.set(previous_word, {
+			  count: 1,
+			  next: new Set([current_word])
+		  });
+	  }
+
+	  function format_result(key) {
+		  const properties = words_map.get(key);
+		  return {
+			  value: key,
+			  count: properties?.count || 0
+		  };
+	  }
+
+	  function commit(words) {
+		  const current_word = words.at(-2)?.toLowerCase();
+		  const previous_word = words.at(-3)?.toLowerCase();
+
+		  if (!current_word) {
+			  return;
+		  }
+
+		  if (previous_word) {
+			  update_map(current_word, previous_word);
+		  }
+
+		  const keys = advance(current_word);
+		  clear(options);
+		  keys.map(format_result).sort((a, b) => b.count - a.count).forEach(append_to_options);
+	  }
+
+	  function append_to_options(meta) {
+		  const button = clone(button_template).children[0];
+		  button.textContent = meta.value;
+		  options.appendChild(button);
+	  }
+
+	  function append_to_input(e) {
+		  if (e.target === e.currentTarget) {
+			  return;
+		  }
+
+		  const button = e.target;
+		  const sentence = input.value + button.innerHTML + " ";
+		  input.value = sentence;
+		  commit(make_tokens(sentence));
+	  }
+
+	  function suggest(e) {
+		  const sentence = e.target.value;
+		  const tokens = make_tokens(sentence);
+		  const current_token = tokens.at(-1);
+		  		  
+		  // whenever we hit the space bar
+		  if (tokens.length > 0 && current_token === "") {
+			  // do the processing
+			  commit(tokens);
+			  current_sentence = sentence;
+		  }
+	  }
+
+	  function save_the_sentence(e) {
+		  const key = e.key;
+		  const sentence = e.target.value;
+		  
+		  if (key !== "Enter" || !sentence) {
+			  return;
+		  }
+
+		  
+		  const p = clone(sentence_template).children[0];
+		  p.textContent = sentence;
+		  sentences.appendChild(p);
+		  commit(make_tokens(sentence + " "));
+		  clear(options);
+		  clear(input);
+	  }
+
+
+	  input.addEventListener("input", suggest);
+	  input.addEventListener("keyup", save_the_sentence);
+	  options.addEventListener("click", append_to_input);
+	</script>
+</body>
+</html>
