@@ -35,6 +35,7 @@
 
   </head>
   <body>
+	<button id="save">save the document</button>
 	<div class="main">
 	  <label for="sentence">You can type here some sentence. It will suggest next options</label>
 	  <input id="sentence" type="input" class="input" />
@@ -50,17 +51,12 @@
 	<script>
 	  const input = document.querySelector("#sentence");
 	  const options = document.querySelector("#options");
+	  const save = document.querySelector("#save");
+	  const sentences = document.querySelector("#sentences");
 	  const button_template = document.querySelector("#template-button");
 	  const sentence_template = document.querySelector("#template-sentence");
 	  
 	  const words_map = new Map();
-
-	  let current_sentence = "";
-	  let previous_sentence = "";
-
-	  function is_cursor_advancing() {
-		  return current_sentence.length >= previous_sentence.length;
-	  }
 
 	  function clone(template) {
 		  return document.importNode(template.content, true);
@@ -148,7 +144,6 @@
 		  if (tokens.length > 0 && current_token === "") {
 			  // do the processing
 			  commit(tokens);
-			  current_sentence = sentence;
 		  }
 	  }
 
@@ -160,7 +155,6 @@
 			  return;
 		  }
 
-		  
 		  const p = clone(sentence_template).children[0];
 		  p.textContent = sentence;
 		  sentences.appendChild(p);
@@ -170,9 +164,32 @@
 	  }
 
 
-	  input.addEventListener("input", suggest);
-	  input.addEventListener("keyup", save_the_sentence);
-	  options.addEventListener("click", append_to_input);
+	  function save_the_document() {
+		  const anchor = document.createElement("a");
+		  const file = new Blob([document.documentElement.outerHTML], {
+			  type: "text/html"
+		  });
+		  anchor.href = URL.createObjectURL(file);
+		  anchor.download = "token_prediction.html";
+		  document.body.append(anchor);
+		  anchor.click();
+		  anchor.remove();
+	  }
+
+	  function boot() {
+		  Array.from(sentences.children).forEach(function (paragraph) {
+			  const sentence = paragraph.innerHTML + " ";
+			  commit(make_tokens(sentence));
+		  });
+
+		  input.addEventListener("input", suggest);
+		  input.addEventListener("keyup", save_the_sentence);
+		  options.addEventListener("click", append_to_input);
+		  save.addEventListener("click", save_the_document);
+	  }
+	  
+	  boot();
+	  
 	</script>
 </body>
 </html>
