@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html>
   <head>
-
 	<style>
 	  .main {
 		  position: relative;
@@ -48,14 +47,13 @@
 	<template id="template-sentence">
 	  <p></p>
 	</template>
-	<script>
+	<script defer>
 	  const input = document.querySelector("#sentence");
 	  const options = document.querySelector("#options");
 	  const save = document.querySelector("#save");
 	  const sentences = document.querySelector("#sentences");
 	  const button_template = document.querySelector("#template-button");
 	  const sentence_template = document.querySelector("#template-sentence");
-	  
 	  const words_map = new Map();
 
 	  function clone(template) {
@@ -69,6 +67,15 @@
 
 	  function make_tokens(sentence) {
 		  return sentence.split(" ");
+	  }
+
+	  function get_pair(tokens) {
+		  return [
+			  // current_token
+			  tokens.at(-2),
+			  // previous_token
+			  tokens.at(-3)
+		  ];
 	  }
 
 	  function advance(word) {
@@ -101,10 +108,7 @@
 		  };
 	  }
 
-	  function commit(words) {
-		  const current_word = words.at(-2)?.toLowerCase();
-		  const previous_word = words.at(-3)?.toLowerCase();
-
+	  function commit(current_word, previous_word) {
 		  if (!current_word) {
 			  return;
 		  }
@@ -132,7 +136,7 @@
 		  const button = e.target;
 		  const sentence = input.value + button.innerHTML + " ";
 		  input.value = sentence;
-		  commit(make_tokens(sentence));
+		  commit(...get_pair(make_tokens(sentence)));
 	  }
 
 	  function suggest(e) {
@@ -143,7 +147,7 @@
 		  // whenever we hit the space bar
 		  if (tokens.length > 0 && current_token === "") {
 			  // do the processing
-			  commit(tokens);
+			  commit(...get_pair(tokens));
 		  }
 	  }
 
@@ -158,11 +162,21 @@
 		  const p = clone(sentence_template).children[0];
 		  p.textContent = sentence;
 		  sentences.appendChild(p);
-		  commit(make_tokens(sentence + " "));
+		  commit(...get_pair(make_tokens(sentence + " ")));
 		  clear(options);
 		  clear(input);
 	  }
 
+	  function learn(sentence) {
+		  const tokens = make_tokens(sentence);
+		  let i = 0
+		  while (i < tokens.length) {
+			  const previous_word = tokens[i];
+			  const current_word = tokens[i + 1];
+			  commit(current_word, previous_word);
+			  i += 1;
+		  }
+	  }
 
 	  function save_the_document() {
 		  const anchor = document.createElement("a");
@@ -179,7 +193,7 @@
 	  function boot() {
 		  Array.from(sentences.children).forEach(function (paragraph) {
 			  const sentence = paragraph.innerHTML + " ";
-			  commit(make_tokens(sentence));
+			  learn(sentence);
 		  });
 
 		  input.addEventListener("input", suggest);
