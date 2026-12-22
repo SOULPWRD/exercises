@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html>
+  <head>
+	<style>
+	  [data-editor] {
+		  width: 600px;
+		  height: 500px;
+		  position: relative;
+		  border: 1px solid black;
+	  }
+
+	  [data-line] {
+		  width: 100%;
+		  height: 15px;
+	  }
+
+	  [data-line].active {
+		  background-color: #ddd;
+	  }
+	</style>
+  </head>
+  <body>
+	<div data-editor tabindex="-1">
+	</div>
+	<template data-template-line>
+	  <div data-line class="active">
+		<div data-line-number data-bind="line_number"></div>
+		<div data-line-text></div>
+	  </div>
+	</template>
+  </body>
+  <script defer>
+	const keys = {
+		enter: 13,
+		backspace: 8,
+		arrow_up: 38,
+		arrow_down: 40
+	};
+
+	const editors = new WeakMap();
+
+	// templates
+	const line_template = document.querySelector("[data-template-line]");
+
+	function copy(template, data) {
+		const element_fragment = document.importNode(template.content, true);
+		if (!element_fragment) {
+			// do the error handling;
+			return;
+		}
+
+		const element_bindings = element_fragment.querySelectorAll("[data-bind]");
+
+
+		element_bindings.forEach(function (element) {
+			const key = element.dataset.bind;
+			const value = data[key];
+			
+			if (value === null || value === undefined) {
+				element.textContent = "";
+				return;
+			}
+
+			element.textContent = String(value);
+		});
+		
+		return element_fragment;
+	}
+
+	function get_line_properties(line) {
+		const text = line.querySelector("[data-line-text]");
+
+		return Object.freeze({
+			size: text.length
+		});
+	}
+
+	function add_line(editor, properties) {
+		// de-highlight the previously highlighted line
+		editor.children[properties.row_nr - 1]?.classList.remove("active");
+
+		// bump the row number
+		// so we keep the track of the active row
+		properties.row_nr += 1;
+
+		// create a new line from the template
+		// and append it to the editor
+		const line = copy(line_template, {
+			line_number: properties.row_nr
+		});
+		editor.append(line);
+	}
+
+	function remove_line(lines, properties) {
+		if (properties?.row_nr <= 1) {
+			return;
+		}
+
+		// move to the current line
+		properties.row_nr -= 1;
+		// remove the line itself
+		lines[properties.row_nr]?.remove();
+		// highlight the close sibling
+		lines[properties.row_nr - 1].classList.add("active");
+	}
+
+	function get_line_numbers(editor) {
+		return editor.querySelectorAll("[data-line]").length;
+	}
+
+	function move_to_line(lines, line_nr, properties) {
+		if (line_nr - 1 < 0 || line_nr - 1 >= lines.length) {
+			return;
+		}
+		
+		// unset the current line from being active
+		lines[properties.row_nr - 1].classList.remove("active");
+		lines[line_nr - 1].classList.add("active");
+		properties.row_nr = line_nr;
+	}
+	
+	function init(editor, config = {}) {
+		const properties = {
+			row_nr: config.row_nr ?? 0,
+			row_column: config.column_nr ?? 0
+		};
+
+		editors.set(editor, properties);
+		
+		// add the first line
+		add_line(editor, properties);
+
+
+		// register listeners
+		editor.addEventListener("keydown", function (e) {
+			const properties = editors.get(editor);
+			const lines = editor.querySelectorAll("[data-line]");
+
+			if (e.keyCode === keys.enter) {
+				add_line(editor, properties);
+				return;
+			}
+
+			if (e.keyCode === keys.backspace) {		
+				remove_line(lines, properties);
+				return;
+			}
+
+			if (e.keyCode === keys.arrow_up) {
+				move_to_line(lines, properties.row_nr - 1, properties);
+				return;
+			}
+
+			if (e.keyCode === keys.arrow_down) {
+				move_to_line(lines, properties.row_nr + 1, properties);
+				return;
+			}
+		});
+
+		editor.addEventListener("click", function (e) {
+			e.currentTarget.focus();
+		});
+	}
+
+	document.querySelectorAll("[data-editor]").forEach(function (editor) {
+		init(editor);
+	});
+	
+  </script>
+</html>
