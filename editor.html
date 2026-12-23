@@ -36,12 +36,72 @@
   </body>
   <script defer>
 	const keys = {
-		enter: 13,
-		backspace: 8,
-		arrow_up: 38,
-		arrow_down: 40
+		shift: "Shift",
+		control: "Control",
+		alt: "Alt",
+		meta: "Meta",
+		caps_lock: "CapsLock",
+		tab: "Tab",
+		enter: "Enter",
+		escape: "Escape",
+		backspace: "Backspace",
+		// delete is called del because delete is a reserved keyword
+		del: "Delete",
+		insert: "Insert",
+		home: "Home",
+		end: "End",
+		page_up: "PageUp",
+		page_down: "PageDown",
+		arrow_up: "ArrowUp",
+		arrow_down: "ArrowDown",
+		arrow_left: "ArrowLeft",
+		arrow_right: "ArrowRight",
+		space: " ",
+		num_lock: "NumLock",
+		scroll_lock: "ScrollLock",
+		pause: "Pause",
+		print_screen: "PrintScreen",
+		context_menu: "ContextMenu",
+
+		F1: "F1",
+		F2: "F2",
+		F3: "F3",
+		F4: "F4",
+		F5: "F5",
+		F6: "F6",
+		F7: "F7",
+		F8: "F8",
+		F9: "F9",
+		F10: "F10",
+		F11: "F11",
+		F12: "F12",
+		F13: "F13",
+		F14: "F14",
+		F15: "F15",
+		F16: "F16",
+		F17: "F17",
+		F18: "F18",
+		F19: "F19",
+		F20: "F20",
+		F21: "F21",
+		F22: "F22",
+		F23: "F23",
+		F24: "F24",
 	};
 
+	const non_character_keys = Object.values(keys).filter(function (value) {
+		return [
+			keys.enter,
+			keys.backspace,
+			keys.space,
+			keys.tab,
+			keys.arrow_up,
+			keys.arrow_down,
+			keys.arrow_left,
+			keys.arror_right
+		].includes(value) === false;
+	});
+	
 	const editors = new WeakMap();
 
 	// templates
@@ -87,7 +147,9 @@
 		// bump the row number
 		// so we keep the track of the active row
 		properties.row_nr += 1;
-
+		// reset to the default -1 column value
+		properties.column_nr = -1;
+		
 		// create a new line from the template
 		// and append it to the editor
 		const line = copy(line_template, {
@@ -114,6 +176,8 @@
 
 		// highlight the current sibling line
 		lines[properties.row_nr].classList.add("active");
+		// move to end of the current sibline line
+		properties.column_nr = lines[properties.row_nr].querySelector("[data-line-text]").textContent.length - 1;
 
 		// update the line numbers
 		Array.from(lines).slice(properties.row_nr + 1).forEach(function (line, index) {
@@ -121,9 +185,9 @@
 		});
 	}
 
-	function write_text(line, text) {
-		console.log({line});
+	function write_text(line, text, properties) {
 		line.textContent = line.innerHTML + text;
+		properties.column_nr += text.length;
 	}
 
 	function get_line_numbers(editor) {
@@ -140,11 +204,17 @@
 		lines[row_nr].classList.add("active");
 		properties.row_nr = row_nr;
 	}
+
+	function remove_character(line, properties) {
+		const text = line.textContent;
+		line.textContent = text.slice(0, properties.column_nr) + text.slice(properties.column_nr + 1);
+		properties.column_nr -= 1;
+	}
 	
 	function init(editor, config = {}) {
 		const properties = {
 			row_nr: config.row_nr ?? 0,
-			row_column: config.column_nr ?? 0
+			column_nr: config.column_nr ?? -1
 		};
 
 		editors.set(editor, properties);
@@ -153,30 +223,35 @@
 		editor.addEventListener("keydown", function (e) {
 			const properties = editors.get(editor);
 			const lines = editor.querySelectorAll("[data-line]");
+			const current_text_line = lines[properties.row_nr].querySelector("[data-line-text]");
 
-			if (e.keyCode === keys.enter) {
+			if (e.key === keys.enter) {
 				add_line(lines, properties);
 				return;
 			}
 
-			if (e.keyCode === keys.backspace) {		
+			if (e.key === keys.backspace) {
+				if (properties.column_nr >= 0) {
+					remove_character(current_text_line, properties);
+					return;
+				}
+				
 				remove_line(lines, properties);
 				return;
 			}
 
-			if (e.keyCode === keys.arrow_up) {
+			if (e.key === keys.arrow_up) {
 				move_to_line(lines, properties.row_nr - 1, properties);
 				return;
 			}
 
-			if (e.keyCode === keys.arrow_down) {
+			if (e.key === keys.arrow_down) {
 				move_to_line(lines, properties.row_nr + 1, properties);
 				return;
 			}
 
-			if (true) {
-				console.log(lines[properties.row_nr]);
-				write_text(lines[properties.row_nr].querySelector("[data-line-text]"), e.key);
+			if (non_character_keys.includes(e.key) === false) {
+				write_text(current_text_line, e.key, properties);
 				return;
 			}
 		});
