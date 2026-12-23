@@ -21,6 +21,10 @@
   </head>
   <body>
 	<div data-editor tabindex="-1">
+	  <div data-line class="active">
+		<div data-line-number data-bind="line_number">1</div>
+		<div data-line-text></div>
+	  </div>
 	</div>
 	<template data-template-line>
 	  <div data-line class="active">
@@ -75,9 +79,9 @@
 		});
 	}
 
-	function add_line(editor, properties) {
+	function add_line(lines, properties) {
 		// de-highlight the previously highlighted line
-		editor.children[properties.row_nr - 1]?.classList.remove("active");
+		lines[properties.row_nr]?.classList.remove("active");
 
 		// bump the row number
 		// so we keep the track of the active row
@@ -86,37 +90,49 @@
 		// create a new line from the template
 		// and append it to the editor
 		const line = copy(line_template, {
-			line_number: properties.row_nr
+			line_number: properties.row_nr + 1
 		});
-		editor.append(line);
+		lines[properties.row_nr - 1].after(line);
+
+		// update the line numbers
+		Array.from(lines).slice(properties.row_nr).forEach(function (line, index) {
+			line.children[0].textContent = properties.row_nr + index + 2;
+		});
 	}
 
 	function remove_line(lines, properties) {
-		if (properties?.row_nr <= 1) {
+		if (properties?.row_nr <= 0) {
 			return;
 		}
 
-		// move to the current line
-		properties.row_nr -= 1;
 		// remove the line itself
 		lines[properties.row_nr]?.remove();
-		// highlight the close sibling
-		lines[properties.row_nr - 1].classList.add("active");
+
+		// move to the current line
+		properties.row_nr -= 1;
+
+		// highlight the current sibling line
+		lines[properties.row_nr].classList.add("active");
+
+		// update the line numbers
+		Array.from(lines).slice(properties.row_nr + 1).forEach(function (line, index) {
+			line.children[0].textContent = properties.row_nr + index + 1;
+		});
 	}
 
 	function get_line_numbers(editor) {
 		return editor.querySelectorAll("[data-line]").length;
 	}
 
-	function move_to_line(lines, line_nr, properties) {
-		if (line_nr - 1 < 0 || line_nr - 1 >= lines.length) {
+	function move_to_line(lines, row_nr, properties) {
+		if (row_nr < 0 || row_nr > lines.length - 1) {
 			return;
 		}
 		
 		// unset the current line from being active
-		lines[properties.row_nr - 1].classList.remove("active");
-		lines[line_nr - 1].classList.add("active");
-		properties.row_nr = line_nr;
+		lines[properties.row_nr].classList.remove("active");
+		lines[row_nr].classList.add("active");
+		properties.row_nr = row_nr;
 	}
 	
 	function init(editor, config = {}) {
@@ -126,10 +142,6 @@
 		};
 
 		editors.set(editor, properties);
-		
-		// add the first line
-		add_line(editor, properties);
-
 
 		// register listeners
 		editor.addEventListener("keydown", function (e) {
@@ -137,7 +149,7 @@
 			const lines = editor.querySelectorAll("[data-line]");
 
 			if (e.keyCode === keys.enter) {
-				add_line(editor, properties);
+				add_line(lines, properties);
 				return;
 			}
 
